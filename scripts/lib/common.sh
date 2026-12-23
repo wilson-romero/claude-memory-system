@@ -3,7 +3,11 @@
 # Source this file; do not execute it.
 
 MEMORIA_ENV="${MEMORIA_ENV:-$HOME/.claude/memoria.env}"
-MEMORIA_STATE="${MEMORIA_STATE:-$HOME/.claude/memoria-state}"
+# Where the kill switch, locks and stamps live. A second, isolated instance (one
+# project with its own memory) points it elsewhere. It must come from the
+# ENVIRONMENT, not from memoria.env: the kill switch is read before that file.
+MEMORIA_RUNTIME_DIR="${MEMORIA_RUNTIME_DIR:-$HOME/.claude}"
+MEMORIA_STATE="${MEMORIA_STATE:-$MEMORIA_RUNTIME_DIR/memoria-state}"
 
 # Load per-machine config with safe defaults.
 load_config() {

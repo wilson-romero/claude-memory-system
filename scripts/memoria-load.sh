@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # memoria-load.sh — Claude Code SessionStart hook.
-# Reads hook JSON from stdin and injects vault context as systemMessage.
+# Reads hook JSON from stdin and injects vault context as additionalContext:
+# systemMessage is shown to the user and never reaches the model.
 # Also: warns when the memory system repo has a newer version, and launches
 # the nightly "dream" consolidation if it has not run in >24h.
 set -uo pipefail
@@ -67,6 +68,8 @@ if [ "$IN_VAULT_TREE" -eq 0 ]; then
   for pair in "SESSIONS_SINCE_CAPTURE:LAST_CAPTURE:capture (notas de sesión)" \
               "SESSIONS_SINCE_CURATOR:LAST_CURATOR_WRITE:curador (memoria semántica)"; do
     COUNTER_KEY="${pair%%:*}"; rest="${pair#*:}"
+    # Capture switched off on purpose is not a capture that died.
+    [ "$COUNTER_KEY" = "SESSIONS_SINCE_CAPTURE" ] && [ "${MEMORIA_CAPTURE:-on}" = "off" ] && continue
     STAMP_KEY="${rest%%:*}"; LABEL="${rest#*:}"
     N=$(state_get "$COUNTER_KEY")
     case "$N" in ''|*[!0-9]*) N=0 ;; esac
@@ -81,7 +84,7 @@ fi
 
 # ── Dream fallback: if last dream >24h ago, launch it in background ───────────
 LAST_DREAM=$(state_get LAST_DREAM)
-if [ "$LAST_DREAM" != "$TODAY" ] && [ -x "${SCRIPT_DIR}/memoria-dream.sh" ]; then
+if [ "${MEMORIA_DREAM:-on}" != "off" ] && [ "$LAST_DREAM" != "$TODAY" ] && [ -x "${SCRIPT_DIR}/memoria-dream.sh" ]; then
   nohup "${SCRIPT_DIR}/memoria-dream.sh" >> "$MEMORIA_LOG" 2>&1 &
   disown 2>/dev/null || true
 fi
@@ -95,7 +98,7 @@ read_capped() {
 # Last section of contexto-reciente.md: from the last "## " heading onward
 CONTEXTO_TAIL=""
 if [ -f "$CONTEXTO" ]; then
-  CONTEXTO_TAIL=$(awk '/^## /{n=NR} {lines[NR]=$0} END{if(n) for(i=n;i<=NR;i++) print lines[i]}' "$CONTEXTO" | head -c 1500)
+  CONTEXTO_TAIL=$(awk '/^## /{n=NR} {lines[NR]=$0} END{if(n) for(i=n;i<=NR;i++) print lines[i]}' "$CONTEXTO" | head -c "${MEMORIA_CONTEXT_MAX:-1500}")
 fi
 
 export MB_BANNER="Máquina: ${MEMORIA_MACHINE} (perfil ${MEMORIA_PROFILE}) — vault: ${MEMORIA_VAULT_ROOT}"
@@ -149,10 +152,16 @@ shared = os.environ.get("MB_SHARED", "").strip()
 if shared:
     parts.append("\n### Conocimiento compartido entre equipos\n" + shared)
 
+# The byte caps above can cut a multi-byte character in half.
+text = "\n".join(parts).encode("utf-8", "surrogateescape").decode("utf-8", "ignore")
+
 print(json.dumps({
     "continue": True,
     "suppressOutput": True,
-    "systemMessage": "\n".join(parts),
+    "hookSpecificOutput": {
+        "hookEventName": "SessionStart",
+        "additionalContext": text,
+    },
 }))
 PYEOF
 

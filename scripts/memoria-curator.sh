@@ -21,7 +21,7 @@ set -uo pipefail
 
 # Kill switch: curation is skipped while this flag file exists. Exit 0 (not 2)
 # so the disabled state never wakes the session. Remove the file to re-enable.
-if [ -e "${HOME}/.claude/memoria-capture.off" ]; then
+if [ -e "${MEMORIA_RUNTIME_DIR:-$HOME/.claude}/memoria-capture.off" ]; then
     exit 0
 fi
 
@@ -32,10 +32,10 @@ load_config
 
 START_EPOCH=$(date +%s)
 CURATOR_PROMPT_FILE="${MEMORIA_CURATOR_PROMPT:-$HOME/.claude/memoria-curator-prompt.md}"
-LOCK_FILE="$HOME/.claude/memoria-curator.lock"
+LOCK_FILE="$MEMORIA_RUNTIME_DIR/memoria-curator.lock"
 # Remembers which session we woke with an exit 2, so the follow-up turn can be
 # told apart from any other wake (see the stop_hook_active guard below).
-REWAKE_FILE="$HOME/.claude/memoria-curator-rewake"
+REWAKE_FILE="$MEMORIA_RUNTIME_DIR/memoria-curator-rewake"
 MODEL="${MEMORIA_CURATOR_MODEL:-claude-sonnet-5}"
 RUN_TIMEOUT="${MEMORIA_CURATOR_TIMEOUT:-600}"
 NOTE_WAIT="${MEMORIA_CURATOR_NOTE_WAIT:-20}"
@@ -116,7 +116,7 @@ esac
 SESSION_GAP="${MEMORIA_CURATOR_MIN_GAP:-600}"
 # session_id comes from the hook payload and becomes part of a file name.
 SESSION_TAG=$(printf '%s' "${SESSION_ID:-unknown}" | tr -cd 'A-Za-z0-9_-')
-SESSION_STAMP="$HOME/.claude/memoria-curator-last-${SESSION_TAG:-unknown}"
+SESSION_STAMP="$MEMORIA_RUNTIME_DIR/memoria-curator-last-${SESSION_TAG:-unknown}"
 if [ "$SESSION_GAP" -gt 0 ] && [ -f "$SESSION_STAMP" ]; then
   LAST_RUN=$(cat "$SESSION_STAMP" 2>/dev/null || echo 0)
   AGE=$((START_EPOCH - ${LAST_RUN:-0}))
@@ -135,7 +135,7 @@ fi
 #    cheap lever. At 1800s the ceiling is 2 curations/hour, ~6.5M equivalent
 #    tokens over a 9h day, against the ~19M a 10-minute gap would allow.
 GLOBAL_GAP="${MEMORIA_CURATOR_GLOBAL_GAP:-1800}"
-GLOBAL_STAMP="$HOME/.claude/memoria-curator-last-any"
+GLOBAL_STAMP="$MEMORIA_RUNTIME_DIR/memoria-curator-last-any"
 if [ "$GLOBAL_GAP" -gt 0 ] && [ -f "$GLOBAL_STAMP" ]; then
   LAST_ANY=$(cat "$GLOBAL_STAMP" 2>/dev/null || echo 0)
   AGE_ANY=$((START_EPOCH - ${LAST_ANY:-0}))
