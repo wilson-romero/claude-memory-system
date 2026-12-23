@@ -3,7 +3,11 @@
 # Source this file; do not execute it.
 
 MEMORIA_ENV="${MEMORIA_ENV:-$HOME/.claude/memoria.env}"
-MEMORIA_STATE="${MEMORIA_STATE:-$HOME/.claude/memoria-state}"
+# Where the kill switch, locks and stamps live. A second, isolated instance (one
+# project with its own memory) points it elsewhere. It must come from the
+# ENVIRONMENT, not from memoria.env: the kill switch is read before that file.
+MEMORIA_RUNTIME_DIR="${MEMORIA_RUNTIME_DIR:-$HOME/.claude}"
+MEMORIA_STATE="${MEMORIA_STATE:-$MEMORIA_RUNTIME_DIR/memoria-state}"
 
 # Load per-machine config with safe defaults.
 load_config() {
@@ -54,6 +58,15 @@ atomic_write() {
 state_get() {
   [ -f "$MEMORIA_STATE" ] || { echo ""; return; }
   grep "^$1=" "$MEMORIA_STATE" 2>/dev/null | tail -1 | cut -d= -f2-
+}
+
+# A stored epoch, or 0 when it is not a plain number. Bash arithmetic EVALUATES
+# what it is given: a stamp holding "a[$(cmd)]" would run cmd.
+epoch_or_zero() {
+  case "${1:-}" in
+    ''|*[!0-9]*) echo 0 ;;
+    *) echo "$((10#$1))" ;;
+  esac
 }
 
 # Set a key in the state file.

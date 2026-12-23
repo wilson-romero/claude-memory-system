@@ -69,3 +69,16 @@ escribir nada comprobable. Diagnóstico, en este orden:
 - `Memoria/Archivo/` — permanente (es la red de seguridad del Sueño; no vaciar).
 - `settings.json.bak.*` — conservar los últimos 3.
 - Reportes `Suenos/` — el propio Sueño puede archivarlos pasados 90 días.
+
+## Una memoria aparte para un solo proyecto
+
+Para que un proyecto tenga su propia memoria, sin tocar la de la máquina:
+
+1. Pon los hooks en el `.claude/settings.json` **del proyecto**, no en el global.
+2. Haz que llamen a un lanzador que exporte `MEMORIA_ENV`, `MEMORIA_RUNTIME_DIR`, `MEMORIA_VAULT_ROOT` y, si quieres un prompt propio, `MEMORIA_CURATOR_PROMPT`. `MEMORIA_RUNTIME_DIR` tiene que ir en el entorno: el interruptor se lee antes que el fichero de configuración.
+3. `MEMORIA_VAULT_ROOT` no puede ser hija directa de la raíz del proyecto: los scripts ignoran las sesiones que están dentro de su carpeta **padre**. Usa, por ejemplo, `<proyecto>/memoria/claude`.
+4. `MEMORIA_CAPTURE=off` y `MEMORIA_DREAM=off` dejan solo el curador y la carga.
+
+`MEMORIA_RUNTIME_DIR` y la carpeta de la memoria deben ser tuyas y quedar fuera del control de versiones: lo que hay dentro entra en cada sesión.
+
+El interruptor de esa memoria es `$MEMORIA_RUNTIME_DIR/memoria-capture.off`. Prueba: `scripts/selftest-scoped-instance.sh`.
