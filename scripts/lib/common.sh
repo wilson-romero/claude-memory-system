@@ -60,6 +60,15 @@ state_get() {
   grep "^$1=" "$MEMORIA_STATE" 2>/dev/null | tail -1 | cut -d= -f2-
 }
 
+# A stored epoch, or 0 when it is not a plain number. Bash arithmetic EVALUATES
+# what it is given: a stamp holding "a[$(cmd)]" would run cmd.
+epoch_or_zero() {
+  case "${1:-}" in
+    ''|*[!0-9]*) echo 0 ;;
+    *) echo "$((10#$1))" ;;
+  esac
+}
+
 # Set a key in the state file.
 state_set() {
   local key="$1" value="$2"

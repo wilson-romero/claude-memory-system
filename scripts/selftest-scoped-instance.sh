@@ -39,6 +39,13 @@ echo "kill switch"
 new_world; touch "$W/proj/memoria/run/memoria-capture.off"
 scoped "$S/memoria-curator.sh"; check "the scoped switch stops the scoped curator" "$(ls "$W/proj/memoria/claude/Memoria" | wc -l)" "0"
 
+echo "stamps are data"
+new_world; evil='a[$(touch '"$W"'/ran)]'
+for f in last-s1 last-any; do echo "$evil" > "$W/proj/memoria/run/memoria-curator-$f"; done; echo "s1 $evil" > "$W/proj/memoria/run/memoria-curator-rewake"
+PAYLOAD="${PAYLOAD%\}},\"stop_hook_active\":true}"; scoped "$S/memoria-curator.sh" 2>/dev/null
+check "a tampered stamp runs nothing" "$(ls "$W/ran" 2>/dev/null | wc -l)" "0"   # mutate: any of the three raw values
+check "and it does not stop the curation" "$(cat "$W/proj/memoria/claude/Memoria/contexto-reciente.md" 2>/dev/null)" "## today"
+
 echo "failure"
 new_world; printf '#!/bin/sh\nexit 1\n' > "$W/bin/claude"; before=$(snap "$W/home")
 scoped "$S/memoria-curator.sh" 2>/dev/null; check "a failed run wakes the session" "$?" "2"
@@ -54,6 +61,11 @@ echo "session start"
 new_world; python3 -c "print('## old\nx\n## 2026-01-02\n.' + 'ñ' * 3000)" > "$W/proj/memoria/claude/Memoria/contexto-reciente.md"
 out=$(scoped "$S/memoria-load.sh"); check "the memory reaches the model" "$(field <<<"$out" | grep -c '^## 2026-01-02')" "1"   # mutate: systemMessage
 check "a character cut in half does not break the text" "$(field <<<"$out" | python3 -c "import sys; sys.stdin.buffer.read().decode('utf-8'); print('ok')")" "ok"
+close=$(field <<<"$out" | grep -o '</memoria-guardada-[0-9a-f]*>'); check "the memory sits inside its boundary" "$(field <<<"$out" | sed -n "/^<memoria-guardada-/,/^<.memoria-guardada-/p" | grep -c '^## 2026-01-02')" "1"
+check "the boundary changes on every run" "$([ -n "$close" ] && [ "$close" != "$(scoped "$S/memoria-load.sh" | field | grep -o '</memoria-guardada-[0-9a-f]*>')" ] && echo yes)" "yes"
+python3 -c "print('## 2026-01-02\n' + 'x' * 20000)" > "$W/long"; cp "$W/long" "$W/proj/memoria/claude/Memoria/contexto-reciente.md"
+check "the entry never exceeds the hard cap" "$(scoped env MEMORIA_CONTEXT_MAX=999999 "$S/memoria-load.sh" | field | tr -cd x | wc -c | awk '{print ($1 > 7900 && $1 < 8100)}')" "1"
+python3 -c "print('## old\nx\n## 2026-01-02\n.' + 'ñ' * 3000)" > "$W/proj/memoria/claude/Memoria/contexto-reciente.md"
 small=$(field <<<"$out" | wc -c); big=$(scoped env MEMORIA_CONTEXT_MAX=4000 "$S/memoria-load.sh" | field | wc -c)
 check "MEMORIA_CONTEXT_MAX widens the entry by the difference" "$([ $((big-small)) -ge 2490 ] && [ $((big-small)) -le 2510 ] && echo yes)" "yes"
 rm "$W/proj/memoria/claude/Memoria/contexto-reciente.md"

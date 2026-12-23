@@ -79,4 +79,6 @@ Para que un proyecto tenga su propia memoria, sin tocar la de la máquina:
 3. `MEMORIA_VAULT_ROOT` no puede ser hija directa de la raíz del proyecto: los scripts ignoran las sesiones que están dentro de su carpeta **padre**. Usa, por ejemplo, `<proyecto>/memoria/claude`.
 4. `MEMORIA_CAPTURE=off` y `MEMORIA_DREAM=off` dejan solo el curador y la carga.
 
+`MEMORIA_RUNTIME_DIR` y la carpeta de la memoria deben ser tuyas y quedar fuera del control de versiones: lo que hay dentro entra en cada sesión.
+
 El interruptor de esa memoria es `$MEMORIA_RUNTIME_DIR/memoria-capture.off`. Prueba: `scripts/selftest-scoped-instance.sh`.

@@ -76,7 +76,7 @@ case "$STOP_HOOK_ACTIVE" in
     if [ -f "$REWAKE_FILE" ]; then
       read -r RW_SESSION RW_EPOCH < "$REWAKE_FILE" || true
       if [ "${RW_SESSION:-}" = "$SESSION_ID" ] \
-         && [ $((START_EPOCH - ${RW_EPOCH:-0})) -lt 900 ]; then
+         && [ $((START_EPOCH - $(epoch_or_zero "${RW_EPOCH:-}"))) -lt 900 ]; then
         rm -f "$REWAKE_FILE"
         quiet_exit "skipped (this turn is our own rewake; not curating twice)"
       fi
@@ -119,7 +119,7 @@ SESSION_TAG=$(printf '%s' "${SESSION_ID:-unknown}" | tr -cd 'A-Za-z0-9_-')
 SESSION_STAMP="$MEMORIA_RUNTIME_DIR/memoria-curator-last-${SESSION_TAG:-unknown}"
 if [ "$SESSION_GAP" -gt 0 ] && [ -f "$SESSION_STAMP" ]; then
   LAST_RUN=$(cat "$SESSION_STAMP" 2>/dev/null || echo 0)
-  AGE=$((START_EPOCH - ${LAST_RUN:-0}))
+  AGE=$((START_EPOCH - $(epoch_or_zero "$LAST_RUN")))
   if [ "$AGE" -lt "$SESSION_GAP" ]; then
     quiet_exit "skipped (this session was curated ${AGE}s ago; gap is ${SESSION_GAP}s)"
   fi
@@ -138,7 +138,7 @@ GLOBAL_GAP="${MEMORIA_CURATOR_GLOBAL_GAP:-1800}"
 GLOBAL_STAMP="$MEMORIA_RUNTIME_DIR/memoria-curator-last-any"
 if [ "$GLOBAL_GAP" -gt 0 ] && [ -f "$GLOBAL_STAMP" ]; then
   LAST_ANY=$(cat "$GLOBAL_STAMP" 2>/dev/null || echo 0)
-  AGE_ANY=$((START_EPOCH - ${LAST_ANY:-0}))
+  AGE_ANY=$((START_EPOCH - $(epoch_or_zero "$LAST_ANY")))
   if [ "$AGE_ANY" -lt "$GLOBAL_GAP" ]; then
     quiet_exit "skipped (a curator ran ${AGE_ANY}s ago on this machine; global gap is ${GLOBAL_GAP}s)"
   fi
